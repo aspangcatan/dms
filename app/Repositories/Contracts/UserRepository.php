@@ -16,6 +16,9 @@ interface UserRepository
     /** @return Collection<int, User> active people with this role */
     public function withRole(Role $role): Collection;
 
+    /** @return Collection<int, User> active doctors whose name matches, by last name; check their permissions before use */
+    public function searchDoctors(string $search, int $exceptId, int $limit = 30): Collection;
+
     /** @return list<int> people with a DMS role whose name or username matches */
     public function idsMatching(string $search): array;
 

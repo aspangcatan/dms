@@ -47,7 +47,6 @@ class PrivateFileService
     private function store(UploadedFile $file, string $folder): array
     {
         $extension = strtolower($file->getClientOriginalExtension());
-
         $name = $file->getClientOriginalName();
 
         return [
@@ -60,7 +59,7 @@ class PrivateFileService
         ];
     }
 
-    public function display(string $disk, string $path, string $name, string $mimeType): StreamedResponse
+    public function display(string $disk, string $path, string $name, string $mimeType, bool $download = false): StreamedResponse
     {
         abort_unless(Storage::disk($disk)->exists($path), 404);
 
@@ -70,6 +69,6 @@ class PrivateFileService
             'Cache-Control' => 'no-store, private',
             'X-Frame-Options' => 'SAMEORIGIN',
             'Referrer-Policy' => 'no-referrer',
-        ]);
+        ], $download ? 'attachment' : 'inline');
     }
 }

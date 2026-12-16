@@ -45,6 +45,18 @@ enum RequestStatus: string
         return ! in_array($this, [self::Closed, self::Rejected, self::Cancelled], true);
     }
 
+    /** New documents, and publishing one for the first time. */
+    public function acceptsUploads(): bool
+    {
+        return in_array($this, [self::Processing, self::DocumentPublished], true);
+    }
+
+    /** A wrong scan can still be corrected after the request is finished, because access may still be running. */
+    public function acceptsReplacements(): bool
+    {
+        return $this->acceptsUploads() || in_array($this, [self::Completed, self::Closed], true);
+    }
+
     public function label(): string
     {
         return ucwords(str_replace('_', ' ', $this->value));

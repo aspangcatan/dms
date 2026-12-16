@@ -20,9 +20,12 @@ use App\Repositories\Contracts\DocumentAccessRepository;
 use App\Repositories\Contracts\UserRepository;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * The only place that decides who may open a document, and the only writer of
@@ -83,6 +86,60 @@ class DocumentAccessService
         return $this->getDocumentAccess($user, $document)?->expiresAt;
     }
 
+    /** Whether the requesting doctor's own access is still running. Pass a published document. */
+    public function hasCurrentGrant(RequestDocument $document): bool
+    {
+        $doctor = $document->request->requester;
+
+        return $doctor !== null && $this->access->currentGrant($document, $doctor) !== null;
+    }
+
+    /** The access that staff can extend or revoke, even while the document is taken down or blocked. */
+    public function runningGrant(RequestDocument $document): DocumentAccessGrant
+    {
+        return $this->access->runningGrant($document) ?? throw new BusinessRuleException('This access has already ended.');
+    }
+
+    /** The doctor's own past access, and access to documents that are taken down or blocked. */
+    public function unusableGrants(User $user): LengthAwarePaginator
+    {
+        return $this->access->unusableGrants($user);
+    }
+
+    /** For display. The stored status lags behind the clock until the scheduler runs. */
+    public function statusOf(DocumentAccessGrant $grant): AccessStatus
+    {
+        return $grant->status === AccessStatus::Active && $grant->expires_at->lessThanOrEqualTo(now()) ? AccessStatus::Expired : $grant->status;
+    }
+
+    /** For display, like statusOf(). A share ends with the access it came from. */
+    public function statusOfShare(DocumentShare $share): AccessStatus
+    {
+        return match (true) {
+            $share->status !== AccessStatus::Active => $share->status,
+            $share->expires_at->lessThanOrEqualTo(now()) => AccessStatus::Expired,
+            default => $this->statusOf($share->grant),
+        };
+    }
+
+    /** @return Collection<int, DocumentShare> */
+    public function activeSharesOf(DocumentAccessGrant $grant): Collection
+    {
+        return $this->access->activeSharesOf($grant);
+    }
+
+    /** Every share this doctor received. is_usable tells which ones open the document right now. */
+    public function sharesReceivedBy(User $user): LengthAwarePaginator
+    {
+        $shares = $this->access->sharesReceivedBy($user);
+        $usable = $this->permissions->has($user, Permission::DocumentsAccess)
+            ? $this->access->usableShareIds($shares->modelKeys(), $this->eligibleSharersFor($user))
+            : [];
+        $shares->each(fn (DocumentShare $share) => $share->is_usable = in_array($share->id, $usable, true));
+
+        return $shares;
+    }
+
     /** Base query for every list, search and count of documents shown to a doctor. */
     public function viewableDocuments(User $user): Builder
     {
@@ -121,7 +178,7 @@ class DocumentAccessService
 
         return $this->refusingDuplicates('This doctor already has active access to the document.', function () use ($data) {
             $document = $this->access->lockAvailableDocument($data->document->id)
-                ?? throw new BusinessRuleException('Publish the document before giving access to it.');
+                ?? throw new BusinessRuleException('This document is not published, or it is blocked.');
 
             $doctor = $document->request->requester;
 
@@ -245,20 +302,22 @@ class DocumentAccessService
         });
     }
 
-    /** Ends the doctor's access and every share made from it. */
-    public function revokeGrant(DocumentAccessGrant $grant, User $actor, string $reason): void
+    /**
+     * Ends the doctor's access and every share made from it.
+     *
+     * @return Collection<int, DocumentShare> the shares that ended
+     */
+    public function revokeGrant(DocumentAccessGrant $grant, User $actor, string $reason): Collection
     {
         $this->requirePermission($actor, Permission::AccessRevoke);
 
-        DB::transaction(function () use ($grant, $actor, $reason) {
+        return DB::transaction(function () use ($grant, $actor, $reason) {
             $grant = $this->lockGrantOrFail($grant);
             $this->access->updateGrant($grant, $this->revocation($actor, $reason));
             $this->audit->record(AuditAction::AccessRevoked, $actor, $grant, ['document_id' => $grant->request_document_id]);
             $this->activity($grant->document, ActivityType::AccessRevoked, $actor, "Access to \"{$grant->document->title}\" revoked.");
 
-            foreach ($this->access->lockActiveSharesOf($grant) as $share) {
-                $this->endShare($share, $actor, 'The original access was revoked.');
-            }
+            return $this->access->lockActiveSharesOf($grant)->each(fn (DocumentShare $share) => $this->endShare($share, $actor, 'The original access was revoked.'));
         });
     }
 
@@ -277,6 +336,46 @@ class DocumentAccessService
 
             $this->endShare($share, $actor, $reason);
         });
+    }
+
+    /**
+     * Marks everything past its end date, one at a time so that one failure
+     * does not hold back the rest. A grant takes its remaining shares with it.
+     *
+     * @return array{expired: int, failed: int}
+     */
+    public function expireLapsedAccess(): array
+    {
+        $count = ['expired' => 0, 'failed' => 0];
+        $mark = function (callable $work) use (&$count) {
+            try {
+                $count['expired'] += DB::transaction($work) ? 1 : 0;
+            } catch (Throwable $exception) {
+                report($exception);
+                $count['failed']++;
+            }
+        };
+
+        foreach ($this->access->lapsedGrantIds() as $id) {
+            $mark(function () use ($id) {
+                // Read again under a lock: it may have been extended a moment ago.
+                $grant = $this->access->lockLapsedGrant($id);
+                $grant && $this->expireGrant($grant);
+
+                return $grant !== null;
+            });
+        }
+
+        foreach ($this->access->lapsedShareIds() as $id) {
+            $mark(function () use ($id) {
+                $share = $this->access->lockLapsedShare($id);
+                $share && $this->expireShare($share);
+
+                return $share !== null;
+            });
+        }
+
+        return $count;
     }
 
     // ------------------------------------------------------------------ helpers

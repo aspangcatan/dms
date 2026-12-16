@@ -2,14 +2,16 @@
 
 namespace App\Policies;
 
+use App\Enums\Permission;
 use App\Models\RequestDocument;
 use App\Models\User;
 use App\Services\DocumentAccessService;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Doctor access only. Refusals look like a missing page, so nobody can learn
- * which documents exist by trying ids.
+ * view, download and share are for doctors; the rest is for staff. Refusals to
+ * see a file look like a missing page, so nobody can learn which documents
+ * exist by trying ids.
  */
 class RequestDocumentPolicy
 {
@@ -30,6 +32,32 @@ class RequestDocumentPolicy
     public function share(User $user, RequestDocument $document): Response
     {
         return $this->respond($this->access->canShareDocument($user, $document));
+    }
+
+    public function preview(User $user, RequestDocument $document): Response
+    {
+        return $this->respond($this->staffWith($user, Permission::DocumentsManage));
+    }
+
+    public function extendAccess(User $user, RequestDocument $document): bool
+    {
+        return $this->staffWith($user, Permission::AccessExtend);
+    }
+
+    public function revokeAccess(User $user, RequestDocument $document): bool
+    {
+        return $this->staffWith($user, Permission::AccessRevoke);
+    }
+
+    /** Also for lifting the block again. */
+    public function restrict(User $user, RequestDocument $document): bool
+    {
+        return $this->staffWith($user, Permission::DocumentsRestrict);
+    }
+
+    private function staffWith(User $user, Permission $permission): bool
+    {
+        return $user->can(Permission::RequestsViewAll->value) && $user->can($permission->value);
     }
 
     private function respond(bool $allowed): Response

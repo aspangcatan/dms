@@ -10,10 +10,8 @@ class RequestListResource extends JsonResource
     {
         return [
             'reference_number' => $this->reference_number,
-            'patient_name' => $this->patient_name,
-            'patient_hospital_number' => $this->patient_hospital_number,
+            'title' => $this->title,
             'category' => $this->category->name,
-            'document_requested' => $this->document_requested,
             'requester' => $this->requester?->name ?? 'Former user',
             'status' => ['value' => $this->status->value, 'label' => $this->status->label()],
             'submitted_at' => $this->created_at->toIso8601String(),

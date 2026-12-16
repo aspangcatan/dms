@@ -7,16 +7,16 @@ use App\Enums\Permission;
 use App\Enums\Setting;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Requests\AttachmentRules;
-use App\Http\Requests\Requests\CorrectPatientRequest;
 use App\Http\Requests\Requests\ListRequestsRequest;
 use App\Http\Requests\Requests\SubmitRequestRequest;
 use App\Http\Resources\RequestActivityResource;
-use App\Http\Resources\RequestAttachmentResource;
 use App\Http\Resources\RequestDetailResource;
+use App\Http\Resources\RequestDocumentResource;
 use App\Http\Resources\RequestListResource;
 use App\Models\DocumentRequest;
 use App\Services\DocumentCategoryService;
 use App\Services\DocumentRequestService;
+use App\Services\RequestDocumentService;
 use App\Services\RequestWorkflowService;
 use App\Services\SettingsService;
 use Illuminate\Http\RedirectResponse;
@@ -46,16 +46,6 @@ class DocumentRequestController extends Controller
         ]);
     }
 
-    public function create(): Response
-    {
-        $this->authorize(Permission::RequestsCreate->value);
-
-        return Inertia::render('Requests/Create', [
-            'categories' => $this->categories->options(activeOnly: true),
-            'upload' => $this->uploadLimits(),
-        ]);
-    }
-
     public function store(SubmitRequestRequest $request): RedirectResponse
     {
         $created = $this->requests->submit($request->toDto());
@@ -63,7 +53,7 @@ class DocumentRequestController extends Controller
         return redirect()->route('requests.show', $created->reference_number)->with('success', "Request {$created->reference_number} submitted.");
     }
 
-    public function show(Request $request, DocumentRequest $documentRequest, RequestWorkflowService $workflow): Response
+    public function show(Request $request, DocumentRequest $documentRequest, RequestWorkflowService $workflow, RequestDocumentService $documents): Response
     {
         $this->authorize('view', $documentRequest);
         $user = $request->user();
@@ -74,7 +64,9 @@ class DocumentRequestController extends Controller
             'request' => new RequestDetailResource($documentRequest),
             'timeline' => RequestActivityResource::collection($documentRequest->activities->where('activity_type', ActivityType::StatusChange)->values()),
             'conversation' => $converses ? RequestActivityResource::collection($documentRequest->activities) : null,
-            'attachments' => $converses ? RequestAttachmentResource::collection($documentRequest->attachments) : [],
+            'documents' => RequestDocumentResource::collection($documents->forRequest($documentRequest, $user)),
+            'publishing' => $user->can('manageDocuments', $documentRequest) ? $this->publishingOptions() : null,
+            'durations' => $user->can(Permission::RequestsViewAll->value) ? $this->settings->durationOptions() : null,
             'actions' => array_map(fn ($action) => [
                 'value' => $action->value,
                 'label' => $action->label(),
@@ -83,17 +75,20 @@ class DocumentRequestController extends Controller
             ], $workflow->availableActions($user, $documentRequest)),
             'can' => [
                 'message' => $converses && $documentRequest->status->isOpen(),
-                'correct_patient' => $user->can('correctPatient', $documentRequest) && $this->requests->canCorrectPatient($documentRequest),
+                'upload_document' => $user->can('manageDocuments', $documentRequest) && $documentRequest->status->acceptsUploads(),
+                'replace_document' => $user->can('manageDocuments', $documentRequest) && $documentRequest->status->acceptsReplacements(),
             ],
             'upload' => $this->uploadLimits(),
         ]);
     }
 
-    public function updatePatient(CorrectPatientRequest $request, DocumentRequest $documentRequest): RedirectResponse
+    private function publishingOptions(): array
     {
-        $this->requests->correctPatient($documentRequest, $request->toDto(), $request->user());
-
-        return back()->with('success', 'Patient details saved.');
+        return [
+            'categories' => $this->categories->options(activeOnly: false),
+            'can_download' => $this->settings->get(Setting::DefaultCanDownload),
+            'can_share' => $this->settings->get(Setting::DefaultCanShare),
+        ];
     }
 
     private function uploadLimits(): array

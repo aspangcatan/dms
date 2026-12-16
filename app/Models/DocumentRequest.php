@@ -13,14 +13,10 @@ class DocumentRequest extends Model
     use HasFactory;
 
     /** Only what a doctor types. Status, people and timestamps are set by services. */
-    protected $fillable = [
-        'patient_hospital_number', 'patient_last_name', 'patient_first_name', 'patient_middle_name',
-        'patient_suffix', 'patient_birthdate', 'document_category_id', 'document_requested', 'purpose', 'remarks',
-    ];
+    protected $fillable = ['title', 'document_category_id', 'additional_information'];
 
     protected $casts = [
         'status' => RequestStatus::class,
-        'patient_birthdate' => 'date',
         'received_at' => 'datetime',
         'verified_at' => 'datetime',
         'approved_at' => 'datetime',
@@ -34,19 +30,6 @@ class DocumentRequest extends Model
     public function getRouteKeyName(): string
     {
         return 'reference_number';
-    }
-
-    /** "Dela Cruz, Juan S. Jr." */
-    public function getPatientNameAttribute(): string
-    {
-        $middle = trim((string) $this->patient_middle_name);
-
-        return collect([
-            "{$this->patient_last_name},",
-            $this->patient_first_name,
-            $middle !== '' ? mb_strtoupper(mb_substr($middle, 0, 1)) . '.' : null,
-            $this->patient_suffix,
-        ])->filter()->implode(' ');
     }
 
     public function requester(): BelongsTo

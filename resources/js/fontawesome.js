@@ -1,14 +1,18 @@
 import { library } from '@fortawesome/fontawesome-svg-core';
+import { faBell, faBookmark, faClock, faFileLines, faFolderOpen, faHouse, faShareFromSquare, faUser } from '@fortawesome/free-regular-svg-icons';
 import {
     faBars,
-    faFileCirclePlus,
-    faFolderOpen,
-    faPaperclip,
+    faCheck,
     faChevronDown,
-    faGaugeHigh,
+    faFolder,
+    faMagnifyingGlass,
+    faPaperPlane,
+    faPaperclip,
+    faPlus,
     faRightFromBracket,
-    faTags,
-    faUserShield,
+    faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 
-library.add(faBars, faFileCirclePlus, faFolderOpen, faPaperclip, faChevronDown, faGaugeHigh, faRightFromBracket, faTags, faUserShield);
+// Outlined icons are used as ['far', 'bell'], solid ones by name.
+library.add(faBell, faBookmark, faClock, faFileLines, faFolderOpen, faHouse, faShareFromSquare, faUser);
+library.add(faBars, faCheck, faChevronDown, faFolder, faMagnifyingGlass, faPaperPlane, faPaperclip, faPlus, faRightFromBracket, faXmark);

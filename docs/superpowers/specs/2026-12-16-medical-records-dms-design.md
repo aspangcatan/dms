@@ -1,7 +1,7 @@
 # Medical Records Request & Document Access System: Design
 
 Date: 2026-12-16
-Status: Phase 2 complete, awaiting approval for Phase 3
+Status: Phase 5 complete, awaiting approval for Phase 6
 
 ## 1. Purpose and scope
 
@@ -17,7 +17,7 @@ Out of scope for now: integration with HOMIS or any other hospital system, email
 |---|---|
 | 1 | Roles come from `tdh_user.user_priv`, as in `incident-report`. DMS never writes to `tdh_user`. |
 | 2 | A doctor is a user with the DMS `doctor` role. Job titles are not considered. |
-| 3 | No hospital system integration. Patient details are typed in manually. |
+| 3 | No hospital system integration. Since 2026-12-16 a request has only a title, a category and additional information; there are no patient fields. |
 | 4 | Access rules stay simple: a document can be viewed, and optionally downloaded and shared. There are no other patient-record restrictions. |
 | 5 | Each document category has its own default access duration. Medical Records can override it when publishing. |
 | 6 | Uploads are limited to safe file types. There is no malware scanning; Medical Records is responsible for what it uploads. |
@@ -95,12 +95,11 @@ This is the master list of document categories, such as Medical Certificate or L
 
 ### `document_requests`
 - Identity: `id`, `reference_number` (unique), `requested_by`
-- Patient: `patient_hospital_number`, `patient_last_name`, `patient_first_name`, `patient_middle_name`, `patient_suffix`, `patient_birthdate` (nullable)
-- Details: `document_category_id`, `document_requested`, `purpose`, `remarks`
+- Details: `title`, `document_category_id`, `additional_information` (nullable)
 - Workflow: `status`, plus `_by` and `_at` pairs for received, verified, approved, rejected, completed, closed and cancelled; `rejection_reason`, `cancellation_reason`
 - Timestamps
 
-Patient details are stored on each request. There is no patients table or patient search, so typing a hospital number never reveals another request's patient. Medical Records can correct the details until the first document is published, and each correction is audited. A registry can be added later through a nullable link.
+A request has no patient fields, by the hospital's choice. Doctors may still name a patient in the title or additional information, so both are treated as confidential: they never appear in notifications or the audit log. Files are attached in Messages, not in the request form.
 
 The reference number is `MRR-<year>-<request id, six digits>`, for example `MRR-2026-000123`. It is built from the row's own ID, so simultaneous submissions cannot collide.
 
@@ -180,7 +179,7 @@ The publish form starts with the default days of the document's category. Medica
 - Extending a grant does not extend its shares.
 - An expired or revoked grant is never revived. Medical Records issues a new one, and old shares stay ended.
 - Revoking a grant ends its shares immediately and marks them revoked in the same transaction. Revoking one share affects only that recipient.
-- The doctor who created a share, or Medical Records, can revoke it.
+- The doctor who created a share, or Medical Records (with a reason that only staff can read), can revoke it. The recipient is notified, and so is the sharing doctor when Medical Records does it.
 - If the sharing doctor loses access to DMS, their shares stop working at once. The shares are not marked revoked, so they work again if that access is restored before they expire.
 - Unpublishing or restricting a document blocks all doctor access without changing the grants. Republishing restores any access that has not expired.
 - Replacing a file adds a version. Doctors always receive the current version; only Medical Records can open older ones.
@@ -198,7 +197,7 @@ Staff with `documents.manage` can preview files to check scans before and after 
 ### Listings
 Document lists, Shared with Me, dashboards and search use one repository scope that mirrors the viewing rules. Tests confirm that everything a list offers to open passes `canViewDocument`.
 
-Doctors also see a history of their own expired and revoked access. It shows the document title, dates and status, and has no link to the file. Shared with Me masks the hospital number, for example `•••••1234`.
+Doctors also see a history of their own expired and revoked access. It shows the document title, dates and status, and has no link to the file. Shared with Me lists every share a doctor received, with who shared it, the dates and the status. It names neither the request nor the patient, because requests hold no patient fields. A recipient can report a problem; it is added to the history of the request, and Medical Records is notified.
 
 ## 7. Request workflow
 
@@ -223,13 +222,14 @@ The browser names an action (`App\Enums\RequestAction`), never a status. Reopeni
 
 Any other transition is refused. `RequestWorkflowService` locks the request row, checks the transition, updates the status and writes the activity and audit entries in one transaction. Notifications go out after it commits.
 
-Publishing (Phase 3) must:
+Rules for publishing and every later change to a document:
 
-- move the request from Processing to Document Published through `RequestWorkflowService`, in the same transaction
-- lock the request row before the document row, always in that order
-- never clear `published_at` when a document is unpublished or restricted, because patient corrections stay locked once anything was published
+- The request moves from Processing to Document Published through `RequestWorkflowService`, in the same transaction.
+- The request row is always locked before the document row.
+- Publishing again keeps access that is still running, with its original end date. New access is given only when the earlier one has ended.
+- Never clear `published_at` when a document is unpublished or restricted, because it records that the document once went out.
 
-More documents can be published while a request is in Document Published. Uploads are allowed only in Processing and Document Published. Replacing a file is also allowed after completion.
+More documents can be published while a request is in Document Published. Uploads are allowed only in Processing and Document Published. Replacing a file, or publishing again a document that was taken down, is also allowed when the request is Completed or Closed. A document's title, description and category can be edited until it is first published.
 
 ## 8. Conversation and activity
 
@@ -305,7 +305,7 @@ SQLite does not support row locking, so concurrent publishing and sharing will a
 
 | Original | This design | Reason |
 |---|---|---|
-| `patient_id` on requests | Typed patient details | No patient registry yet |
+| `patient_id` on requests | No patient fields | Requests were simplified to title, category and additional information |
 | `document_shares` linked by owner | Linked to a specific grant | Old shares cannot come back to life |
 | `version` on `request_documents` | Separate versions table | Replacing a file keeps existing access |
 | Only grant or share holders can view | Medical Records can also preview, with auditing | Staff must check their scans |
@@ -322,9 +322,9 @@ Work stops for approval after each phase.
 1. **Foundation:** frontend and authentication setup, document category management, per-user permissions, schema, models, enums, DTOs, repositories, permissions, settings, audit logging, and `DocumentAccessService` with its policies and tests
 2. **Requests:** submission, queues, workflow, details page, conversation
 3. **Documents:** upload, versions, preview, publishing with category default and override, secure viewing
-4. **Access:** duration settings, expiry jobs, extension, revocation, history
+4. **Access:** duration settings, expiry jobs, extension, revocation, restricting a document, giving new access to a published document, history
 5. **Sharing:** share action, Shared with Me, share revocation
-6. **Notifications and dashboards:** role dashboards, reminders, reports, administration pages
+6. **Notifications and dashboards:** reminders, reports, administration pages. The home page for each role, the notification bell and the lighter design were brought forward and done after Phase 3, at the hospital's request
 7. **Hardening:** security, concurrency and performance checks
 
 ## 14. Required outside the code
@@ -332,7 +332,7 @@ Work stops for approval after each phase.
 - Add `user_priv` rows with syscode `dms` for each user.
 - Run DMS on PHP 8.4. Laravel 13 is installed with packages that need it, so PHP 8.2 cannot serve the system.
 - Raise `upload_max_filesize` and `post_max_size` in PHP above the upload limit.
-- Run Laravel's scheduler every minute through Windows Task Scheduler.
+- Run Laravel's scheduler every minute through Windows Task Scheduler: program `<PHP 8.4 folder>\php.exe`, arguments `artisan schedule:run`, start in the DMS folder. Keep `CACHE_DRIVER=file`, which stops two runs from overlapping.
 - Keep antivirus software running on the computers used to scan and upload.
 - Provide the list of document categories and the default days for each.
 - Use HTTPS, disk encryption and backups for the production server and stored files.

@@ -11,4 +11,9 @@ class EloquentSystemSettingRepository implements SystemSettingRepository
     {
         return SystemSetting::where('setting_key', $key)->first()?->setting_value;
     }
+
+    public function save(string $key, mixed $value, int $updatedBy): void
+    {
+        SystemSetting::updateOrCreate(['setting_key' => $key], ['setting_value' => $value, 'updated_by' => $updatedBy]);
+    }
 }

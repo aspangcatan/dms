@@ -6,6 +6,7 @@ use App\DataTransferObjects\Requests\RequestActionData;
 use App\Enums\ActivityType;
 use App\Enums\AuditAction;
 use App\Enums\RequestAction;
+use App\Enums\RequestStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Models\DocumentRequest;
 use App\Models\User;
@@ -67,6 +68,17 @@ class RequestWorkflowService
     public function clarificationAnswered(DocumentRequest $request, User $doctor): void
     {
         $this->move($request, RequestAction::ResumeVerification, $doctor, null, 'Additional information submitted.');
+    }
+
+    /**
+     * Publishing the first document finishes processing. Runs inside the
+     * publishing transaction, on a request that is already locked.
+     */
+    public function documentPublished(DocumentRequest $request, User $actor): void
+    {
+        if ($request->status === RequestStatus::Processing) {
+            $this->move($request, RequestAction::MarkPublished, $actor, null);
+        }
     }
 
     /** @return list<RequestAction> what this person can do right now */

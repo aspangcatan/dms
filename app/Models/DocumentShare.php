@@ -43,6 +43,11 @@ class DocumentShare extends Model
         return $this->belongsTo(User::class, 'recipient_user_id');
     }
 
+    public function revoker(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'revoked_by');
+    }
+
     /** Usable right now: the share itself and the grant behind it must both be current. */
     public function scopeCurrent(Builder $query): Builder
     {

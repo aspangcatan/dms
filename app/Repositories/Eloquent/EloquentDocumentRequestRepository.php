@@ -8,6 +8,7 @@ use App\Models\DocumentRequest;
 use App\Repositories\Contracts\DocumentRequestRepository;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class EloquentDocumentRequestRepository implements DocumentRequestRepository
 {
@@ -30,11 +31,6 @@ class EloquentDocumentRequestRepository implements DocumentRequestRepository
         $request->forceFill($attributes)->save();
     }
 
-    public function hasEverPublished(DocumentRequest $request): bool
-    {
-        return $request->documents()->whereNotNull('published_at')->exists();
-    }
-
     public function hasPublishedDocument(DocumentRequest $request): bool
     {
         return $request->documents()->where('is_published', true)->exists();
@@ -44,8 +40,7 @@ class EloquentDocumentRequestRepository implements DocumentRequestRepository
     {
         $direction = $filters->queue->oldestFirst() && $requesterId === null ? 'asc' : 'desc';
 
-        return DocumentRequest::with(['requester', 'category'])
-            ->when($requesterId !== null, fn (Builder $query) => $query->where('requested_by', $requesterId))
+        return $this->listed($requesterId)
             ->whereIn('status', $filters->queue->statuses())
             ->when($filters->categoryId, fn (Builder $query, int $id) => $query->where('document_category_id', $id))
             ->when($filters->from, fn (Builder $query, string $date) => $query->where('created_at', '>=', "{$date} 00:00:00"))
@@ -67,11 +62,27 @@ class EloquentDocumentRequestRepository implements DocumentRequestRepository
             $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word) . '%';
 
             $query->where(function (Builder $columns) use ($like) {
-                foreach (['reference_number', 'patient_hospital_number', 'patient_last_name', 'patient_first_name', 'document_requested'] as $column) {
+                foreach (['reference_number', 'title'] as $column) {
                     $columns->orWhereRaw("{$column} like ? escape '!'", [$like]);
                 }
             });
         }
+    }
+
+    public function oldestIn(array $statuses, ?int $requesterId, int $limit): Collection
+    {
+        return $this->listed($requesterId)->whereIn('status', $statuses)->oldest('id')->limit($limit)->get();
+    }
+
+    public function latest(?int $requesterId, int $limit): Collection
+    {
+        return $this->listed($requesterId)->latest('id')->limit($limit)->get();
+    }
+
+    private function listed(?int $requesterId): Builder
+    {
+        return DocumentRequest::with(['requester', 'category'])
+            ->when($requesterId !== null, fn (Builder $query) => $query->where('requested_by', $requesterId));
     }
 
     public function countByStatus(?int $requesterId): array
@@ -92,10 +103,6 @@ class EloquentDocumentRequestRepository implements DocumentRequestRepository
             ->when(! $withConversation, fn ($query) => $query->where('activity_type', ActivityType::StatusChange))
             ->with($withConversation ? ['user', 'attachments'] : ['user'])
             ->orderBy('id')]);
-
-        if ($withConversation) {
-            $request->load(['attachments' => fn ($files) => $files->whereNull('request_activity_id')->orderBy('id')]);
-        }
 
         return $request;
     }

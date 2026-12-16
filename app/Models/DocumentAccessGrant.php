@@ -33,9 +33,19 @@ class DocumentAccessGrant extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function granter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'granted_by');
+    }
+
+    public function revoker(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'revoked_by');
+    }
+
     public function shares(): HasMany
     {
-        return $this->hasMany(DocumentShare::class);
+        return $this->hasMany(DocumentShare::class)->chaperone('grant');
     }
 
     public function extensions(): HasMany

@@ -5,7 +5,6 @@ namespace Tests\Feature\Requests;
 use App\Enums\RequestStatus as S;
 use App\Models\DocumentRequest;
 use App\Models\RequestAttachment;
-use App\Models\RequestDocument;
 use App\Models\User;
 use App\Models\UserPermission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,12 +35,14 @@ class RequestAccessTest extends TestCase
         parent::setUp();
 
         Storage::fake('medical_documents');
-        [$this->doctor, $this->otherDoctor] = User::factory()->doctor()->count(2)->create();
+        // Fixed names: searching for one doctor must not match the other by chance.
+        $this->doctor = User::factory()->doctor()->create(['fname' => 'Juan', 'lname' => 'Reyes', 'username' => 'jreyes']);
+        $this->otherDoctor = User::factory()->doctor()->create(['fname' => 'Maria', 'lname' => 'Lim', 'username' => 'mlim']);
         $this->records = User::factory()->medicalRecords()->create();
         $this->admin = User::factory()->admin()->create();
         $this->request = DocumentRequest::factory()->create([
             'requested_by' => $this->doctor->id, 'status' => S::UnderVerification,
-            'patient_last_name' => 'Testcase', 'patient_hospital_number' => 'HN-0001',
+            'title' => 'Testcase summary', 'additional_information' => 'Ward 3',
         ]);
         $this->url = "/requests/{$this->request->reference_number}";
     }
@@ -58,7 +59,7 @@ class RequestAccessTest extends TestCase
         foreach ([$this->doctor, $this->records] as $user) {
             $this->actingAs($user)->get($this->url)->assertInertia(fn ($page) => $page
                 ->component('Requests/Show')
-                ->where('request.patient.last_name', 'Testcase')
+                ->where('request.additional_information', 'Ward 3')
                 ->where('conversation.0.message', 'Hello')
                 ->where('can.message', true));
         }
@@ -69,7 +70,7 @@ class RequestAccessTest extends TestCase
         $this->postMessage($this->doctor, ['message' => 'Private words', 'attachments' => [TestFiles::pdf()]]);
 
         $response = $this->actingAs($this->admin)->get($this->url)->assertInertia(fn ($page) => $page
-            ->where('conversation', null)->where('attachments', [])->where('actions', [])->where('can.message', false)->has('timeline'));
+            ->where('conversation', null)->where('actions', [])->where('can.message', false)->has('timeline'));
         $this->assertStringNotContainsString('Private words', $response->getContent());
 
         $this->postMessage($this->admin)->assertNotFound();
@@ -85,12 +86,11 @@ class RequestAccessTest extends TestCase
         $this->get($this->url)->assertNotFound();
         $this->post("{$this->url}/messages", ['message' => 'Hello'])->assertNotFound();
         $this->post("{$this->url}/actions", ['action' => 'cancel'])->assertNotFound();
-        $this->put("{$this->url}/patient", [])->assertNotFound();
         $this->get("{$this->url}/attachments/{$file}")->assertNotFound();
 
         // Looks exactly like a reference number that does not exist.
         $this->get('/requests/MRR-2026-999999')->assertNotFound();
-        $this->assertSame(5, DB::table('audit_logs')->where('action', 'access.refused')->where('user_id', $this->otherDoctor->id)->count());
+        $this->assertSame(4, DB::table('audit_logs')->where('action', 'access.refused')->where('user_id', $this->otherDoctor->id)->count());
     }
 
     public function test_a_file_cannot_be_opened_through_another_request(): void
@@ -158,7 +158,7 @@ class RequestAccessTest extends TestCase
 
     public function test_doctors_list_only_their_own_requests(): void
     {
-        DocumentRequest::factory()->create(['requested_by' => $this->otherDoctor->id, 'patient_last_name' => 'Testcase']);
+        DocumentRequest::factory()->create(['requested_by' => $this->otherDoctor->id, 'title' => 'Testcase summary']);
 
         foreach (['', '?search=Testcase', '?queue=all', '?queue=verification'] as $query) {
             $this->actingAs($this->doctor)->get("/requests{$query}")->assertInertia(fn ($page) => $page
@@ -170,13 +170,13 @@ class RequestAccessTest extends TestCase
 
     public function test_staff_search_and_filter_the_queue(): void
     {
-        $submitted = DocumentRequest::factory()->create(['requested_by' => $this->otherDoctor->id, 'status' => S::Submitted, 'patient_last_name' => 'Percent%Name']);
+        $submitted = DocumentRequest::factory()->create(['requested_by' => $this->otherDoctor->id, 'status' => S::Submitted, 'title' => 'Percent%Name']);
         $this->actingAs($this->records);
 
         foreach ([
             'queue=incoming' => [$submitted],
             'queue=verification' => [$this->request],
-            'queue=all&search=HN-0001' => [$this->request],
+            'queue=all&search=' . urlencode('summary testcase') => [$this->request],
             'queue=all&search=' . urlencode('%') => [$submitted],
             'queue=all&search=' . urlencode($this->doctor->lname) => [$this->request],
             'queue=all&category=' . $submitted->document_category_id => [$submitted],
@@ -187,23 +187,5 @@ class RequestAccessTest extends TestCase
         }
 
         $this->get('/requests?queue=nonsense')->assertSessionHasErrors('queue');
-    }
-
-    public function test_medical_records_corrects_patient_details_until_publishing(): void
-    {
-        $details = ['patient_hospital_number' => 'HN-0002', 'patient_last_name' => 'Corrected', 'patient_first_name' => $this->request->patient_first_name,
-            'patient_middle_name' => null, 'patient_suffix' => null, 'patient_birthdate' => null];
-
-        $this->actingAs($this->doctor)->put("{$this->url}/patient", $details)->assertForbidden();
-        $this->actingAs($this->records)->put("{$this->url}/patient", $details)->assertSessionHasNoErrors();
-        $this->assertSame('HN-0002', $this->request->fresh()->patient_hospital_number);
-
-        $log = DB::table('audit_logs')->where('action', 'request.patient_corrected')->sole()->metadata;
-        $this->assertSame(['fields' => ['patient_hospital_number', 'patient_last_name']], json_decode($log, true));
-
-        // Unpublishing later does not reopen corrections.
-        RequestDocument::factory()->create(['document_request_id' => $this->request->id, 'is_published' => false]);
-        $this->put("{$this->url}/patient", ['patient_last_name' => 'Again'] + $details)->assertSessionHas('error');
-        $this->assertSame('Corrected', $this->request->fresh()->patient_last_name);
     }
 }

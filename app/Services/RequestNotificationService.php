@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Enums\RequestAction;
 use App\Enums\Role;
 use App\Models\DocumentRequest;
+use App\Models\DocumentShare;
 use App\Models\User;
 use App\Notifications\RequestNotification;
 use App\Repositories\Contracts\RequestActivityRepository;
@@ -49,6 +50,11 @@ class RequestNotificationService
         }
     }
 
+    public function documentPublished(DocumentRequest $request): void
+    {
+        $this->send(fn () => collect([$request->requester])->filter(), $request, 'Document available', 'A document you requested is ready to view.');
+    }
+
     public function messagePosted(DocumentRequest $request, User $sender): void
     {
         $fromDoctor = $request->requested_by === $sender->id;
@@ -59,6 +65,38 @@ class RequestNotificationService
             'New message',
             $fromDoctor ? 'The requesting doctor sent a message.' : 'Medical Records sent you a message.',
         );
+    }
+
+    public function documentShared(DocumentShare $share): void
+    {
+        $this->sendToRecipient($share, 'Document shared with you', "{$share->owner->name} shared a document with you.");
+    }
+
+    /** One share was stopped, by the doctor who made it or by Medical Records. */
+    public function shareStopped(DocumentShare $share, User $actor): void
+    {
+        $this->sharesEnded(collect([$share]));
+
+        if ($actor->id !== $share->owner_user_id) {
+            $this->send(fn () => collect([$share->owner])->filter(), $share->document->request, 'Sharing stopped', 'Medical Records stopped one of your shared documents.');
+        }
+    }
+
+    /** @param Collection<int, DocumentShare> $shares */
+    public function sharesEnded(Collection $shares): void
+    {
+        $shares->each(fn (DocumentShare $share) => $this->sendToRecipient($share, 'Shared access ended', 'You can no longer open a document that was shared with you.'));
+    }
+
+    public function shareIssueReported(DocumentShare $share): void
+    {
+        $this->send(fn () => $this->staffHandling($share->document->request), $share->document->request, 'Problem with a document', 'A doctor reported a problem with a shared document. See the history of the request.');
+    }
+
+    /** The recipient cannot open the request, so this has no reference number and links to their own list. */
+    private function sendToRecipient(DocumentShare $share, string $title, string $message): void
+    {
+        rescue(fn () => Notification::send(collect([$share->recipient])->filter(), new RequestNotification(null, $title, $message, '/shared-with-me')));
     }
 
     /** Staff who already worked on the request, or everyone when nobody has yet. */

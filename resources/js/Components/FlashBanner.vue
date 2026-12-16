@@ -32,7 +32,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div
         v-if="message"
         :role="message.type === 'error' ? 'alert' : 'status'"
-        class="fixed top-20 right-6 z-50 max-w-md flex items-start gap-3 px-4 py-3 rounded-lg shadow-md font-body-md text-body-md"
+        class="fixed top-16 right-4 z-50 max-w-md flex items-start gap-3 px-4 py-3 rounded-lg shadow-md text-body-md"
         :class="message.type === 'error' ? 'bg-error-container text-on-error-container' : 'bg-secondary-container text-on-secondary-container'"
     >
         <span class="flex-1">{{ message.text }}</span>

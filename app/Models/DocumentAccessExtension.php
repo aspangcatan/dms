@@ -19,6 +19,11 @@ class DocumentAccessExtension extends Model
         'new_expires_at' => 'datetime',
     ];
 
+    public function extender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'extended_by');
+    }
+
     public function grant(): BelongsTo
     {
         return $this->belongsTo(DocumentAccessGrant::class, 'document_access_grant_id');

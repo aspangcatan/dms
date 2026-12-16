@@ -18,6 +18,11 @@ class EloquentDocumentCategoryRepository implements DocumentCategoryRepository
         return DocumentCategory::when($activeOnly, fn ($query) => $query->where('is_active', true))->orderBy('name')->get();
     }
 
+    public function withLongestAccess(): ?DocumentCategory
+    {
+        return DocumentCategory::orderByDesc('access_days')->first();
+    }
+
     public function create(array $attributes): DocumentCategory
     {
         return DocumentCategory::create($attributes);

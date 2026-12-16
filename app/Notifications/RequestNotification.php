@@ -8,9 +8,10 @@ use Illuminate\Notifications\Notification;
 class RequestNotification extends Notification
 {
     public function __construct(
-        private readonly string $referenceNumber,
+        private readonly ?string $referenceNumber,
         private readonly string $title,
         private readonly string $message,
+        private readonly ?string $url = null, // null = the request
     ) {
     }
 
@@ -25,6 +26,7 @@ class RequestNotification extends Notification
             'reference_number' => $this->referenceNumber,
             'title' => $this->title,
             'message' => $this->message,
+            'url' => $this->url ?? "/requests/{$this->referenceNumber}",
         ];
     }
 }

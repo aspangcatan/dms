@@ -3,8 +3,10 @@
 namespace App\Repositories\Contracts;
 
 use App\DataTransferObjects\Requests\RequestFilters;
+use App\Enums\RequestStatus;
 use App\Models\DocumentRequest;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 interface DocumentRequestRepository
 {
@@ -16,9 +18,6 @@ interface DocumentRequestRepository
 
     public function update(DocumentRequest $request, array $attributes): void;
 
-    /** Whether a document was ever published, even if it was taken down later. */
-    public function hasEverPublished(DocumentRequest $request): bool;
-
     public function hasPublishedDocument(DocumentRequest $request): bool;
 
     /**
@@ -26,6 +25,15 @@ interface DocumentRequestRepository
      * @param list<int> $matchingDoctorIds doctors whose name matches the search
      */
     public function paginate(RequestFilters $filters, ?int $requesterId, array $matchingDoctorIds, int $perPage = 20): LengthAwarePaginator;
+
+    /**
+     * @param list<RequestStatus> $statuses
+     * @return Collection<int, DocumentRequest> the ones waiting longest
+     */
+    public function oldestIn(array $statuses, ?int $requesterId, int $limit): Collection;
+
+    /** @return Collection<int, DocumentRequest> newest first */
+    public function latest(?int $requesterId, int $limit): Collection;
 
     /** @return array<string, int> number of requests by status value */
     public function countByStatus(?int $requesterId): array;

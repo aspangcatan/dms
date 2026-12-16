@@ -9,6 +9,7 @@ use App\Models\DocumentShare;
 use App\Models\RequestDocument;
 use App\Models\User;
 use App\Repositories\Contracts\DocumentAccessRepository;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -23,6 +24,20 @@ class EloquentDocumentAccessRepository implements DocumentAccessRepository
             ->first();
     }
 
+    public function runningGrant(RequestDocument $document): ?DocumentAccessGrant
+    {
+        return $document->grants()->current()->latest('id')->first();
+    }
+
+    public function unusableGrants(User $user, int $perPage = 20): LengthAwarePaginator
+    {
+        return DocumentAccessGrant::where('user_id', $user->id)
+            ->whereNot(fn (Builder $usable) => $usable->current()->whereHas('document', fn (Builder $document) => $document->available()))
+            ->with(['document.category', 'document.request'])
+            ->latest('id')
+            ->paginate($perPage);
+    }
+
     public function currentShare(RequestDocument $document, User $user, array $ownerIds): ?DocumentShare
     {
         // A recipient can hold shares from different grants; use the longest.
@@ -34,6 +49,29 @@ class EloquentDocumentAccessRepository implements DocumentAccessRepository
             ->with('grant')
             ->orderByDesc('expires_at')
             ->first();
+    }
+
+    public function activeSharesOf(DocumentAccessGrant $grant): Collection
+    {
+        return $grant->shares()->current()->with('recipient')->latest('id')->get();
+    }
+
+    public function sharesReceivedBy(User $user, int $perPage = 20): LengthAwarePaginator
+    {
+        return DocumentShare::where('recipient_user_id', $user->id)
+            ->with(['document.category', 'grant', 'owner'])
+            ->latest('id')
+            ->paginate($perPage);
+    }
+
+    public function usableShareIds(array $shareIds, array $ownerIds): array
+    {
+        return DocumentShare::current()
+            ->whereKey($shareIds)
+            ->whereIn('owner_user_id', $ownerIds)
+            ->whereHas('document', fn (Builder $document) => $document->available())
+            ->pluck('id')
+            ->all();
     }
 
     public function currentShareOwnerIds(User $user): array
@@ -63,22 +101,45 @@ class EloquentDocumentAccessRepository implements DocumentAccessRepository
         return DocumentShare::current()->lockForUpdate()->find($shareId);
     }
 
+    public function lapsedGrantIds(): Collection
+    {
+        return $this->lapsed(DocumentAccessGrant::query())->orderBy('id')->pluck('id');
+    }
+
+    public function lapsedShareIds(): Collection
+    {
+        return $this->lapsed(DocumentShare::query())->orderBy('id')->pluck('id');
+    }
+
+    public function lockLapsedGrant(int $grantId): ?DocumentAccessGrant
+    {
+        return $this->lapsed(DocumentAccessGrant::query())->lockForUpdate()->find($grantId);
+    }
+
+    public function lockLapsedShare(int $shareId): ?DocumentShare
+    {
+        return $this->lapsed(DocumentShare::query())->lockForUpdate()->find($shareId);
+    }
+
+    private function lapsed(Builder $query): Builder
+    {
+        return $query->where('status', AccessStatus::Active->value)->where('expires_at', '<=', now());
+    }
+
     public function lockLapsedGrants(int $documentId, int $userId): Collection
     {
-        return DocumentAccessGrant::where('request_document_id', $documentId)
+        return $this->lapsed(DocumentAccessGrant::query())
+            ->where('request_document_id', $documentId)
             ->where('user_id', $userId)
-            ->where('status', AccessStatus::Active->value)
-            ->where('expires_at', '<=', now())
             ->lockForUpdate()
             ->get();
     }
 
     public function lockLapsedShares(int $grantId, int $recipientId): Collection
     {
-        return DocumentShare::where('document_access_grant_id', $grantId)
+        return $this->lapsed(DocumentShare::query())
+            ->where('document_access_grant_id', $grantId)
             ->where('recipient_user_id', $recipientId)
-            ->where('status', AccessStatus::Active->value)
-            ->where('expires_at', '<=', now())
             ->lockForUpdate()
             ->get();
     }

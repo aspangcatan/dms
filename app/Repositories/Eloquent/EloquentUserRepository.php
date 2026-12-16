@@ -21,6 +21,19 @@ class EloquentUserRepository implements UserRepository
         return $this->dmsUsers([$role->value])->where('status', '1')->get();
     }
 
+    public function searchDoctors(string $search, int $exceptId, int $limit = 30): Collection
+    {
+        return $this->matchingName($this->dmsUsers([Role::Doctor->value]), $search)
+            ->where('status', '1')
+            ->whereKeyNot($exceptId)
+            ->with('sectionRecord')
+            ->orderBy('lname')
+            ->orderBy('fname')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+    }
+
     public function idsMatching(string $search): array
     {
         return $this->matchingName($this->dmsUsers(), $search)->pluck('id')->all();

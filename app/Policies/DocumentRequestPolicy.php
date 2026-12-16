@@ -27,9 +27,10 @@ class DocumentRequestPolicy
         return $allowed ? Response::allow() : Response::denyAsNotFound();
     }
 
-    public function correctPatient(User $user, DocumentRequest $request): bool
+    /** Upload, replace, publish and unpublish. */
+    public function manageDocuments(User $user, DocumentRequest $request): bool
     {
-        return $user->can(Permission::RequestsViewAll->value) && $user->can(Permission::RequestsProcess->value);
+        return $user->can(Permission::RequestsViewAll->value) && $user->can(Permission::DocumentsManage->value);
     }
 
     public function act(User $user, DocumentRequest $request, RequestAction $action): bool

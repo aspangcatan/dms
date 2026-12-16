@@ -23,6 +23,11 @@ class RequestDocumentVersion extends Model
         'uploaded_at' => 'datetime',
     ];
 
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
     public function document(): BelongsTo
     {
         return $this->belongsTo(RequestDocument::class, 'request_document_id');

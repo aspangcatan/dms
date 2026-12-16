@@ -43,16 +43,15 @@ class RequestActivityService
     }
 
     /**
-     * @param RequestActivity|null $message null = attached to the request form itself
      * @param list<UploadedFile> $files
      * @param Closure(UploadedFile, string): array $store from PrivateFileService::transaction()
      */
-    public function attach(DocumentRequest $request, ?RequestActivity $message, User $uploader, array $files, Closure $store): void
+    public function attach(DocumentRequest $request, RequestActivity $message, User $uploader, array $files, Closure $store): void
     {
         foreach ($files as $file) {
             $attachment = $this->activities->createAttachment($store($file, "requests/{$request->id}/attachments") + [
                 'document_request_id' => $request->id,
-                'request_activity_id' => $message?->id,
+                'request_activity_id' => $message->id,
                 'uploaded_by' => $uploader->id,
             ]);
             $this->audit->record(AuditAction::AttachmentUploaded, $uploader, $attachment, [

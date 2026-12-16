@@ -12,11 +12,21 @@ enum AuditAction: string
     case CategoryUpdated = 'category.updated';
     case CategoryDeleted = 'category.deleted';
     case PermissionsUpdated = 'permissions.updated';
+    case SettingsUpdated = 'settings.updated';
     case RequestCreated = 'request.created';
     case RequestStatusChanged = 'request.status_changed';
-    case RequestPatientCorrected = 'request.patient_corrected';
     case AttachmentUploaded = 'attachment.uploaded';
     case AttachmentViewed = 'attachment.viewed';
+    case DocumentUploaded = 'document.uploaded';
+    case DocumentReplaced = 'document.replaced';
+    case DocumentDetailsUpdated = 'document.details_updated';
+    case DocumentPublished = 'document.published';
+    case DocumentUnpublished = 'document.unpublished';
+    case DocumentRestricted = 'document.restricted';
+    case DocumentUnrestricted = 'document.unrestricted';
+    case DocumentPreviewed = 'document.previewed';
+    case DocumentViewed = 'document.viewed';
+    case DocumentDownloaded = 'document.downloaded';
     case AccessRefused = 'access.refused';
     case AccessGranted = 'access.granted';
     case AccessExtended = 'access.extended';
@@ -25,4 +35,5 @@ enum AuditAction: string
     case DocumentShared = 'share.created';
     case ShareRevoked = 'share.revoked';
     case ShareExpired = 'share.expired';
+    case ShareIssueReported = 'share.issue_reported';
 }

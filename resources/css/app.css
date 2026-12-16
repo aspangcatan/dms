@@ -7,4 +7,66 @@
     body {
         @apply bg-background text-on-surface;
     }
+
+    /* :where() keeps this as weak as a plain tag, so utility classes can still change it. */
+    input:where(:not([type='checkbox'], [type='radio'], [type='file'])),
+    select,
+    textarea {
+        @apply px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md placeholder:text-outline;
+    }
+
+    :is(a, button, input, select, textarea, summary):focus-visible {
+        @apply outline outline-2 outline-offset-1 outline-primary;
+    }
+}
+
+@layer components {
+    .card {
+        @apply rounded-xl bg-surface-container-lowest border border-outline-variant;
+    }
+    .card-title {
+        @apply px-space-lg py-3 border-b border-outline-variant text-title-md;
+    }
+    .data-table {
+        @apply w-full text-left;
+    }
+    .data-table th {
+        @apply px-space-md py-2.5 bg-surface-container-low text-body-sm font-semibold text-on-surface-variant whitespace-nowrap first:rounded-l-lg last:rounded-r-lg;
+    }
+    .data-table td {
+        @apply px-space-md py-2.5 border-b border-outline-variant;
+    }
+    .tiles {
+        @apply grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-space-md;
+    }
+    .field {
+        @apply flex flex-col gap-1.5;
+    }
+    .field > label {
+        @apply text-body-md font-medium;
+    }
+    .field-error {
+        @apply text-body-sm text-error;
+    }
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .btn-text {
+        @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg border border-transparent text-body-md font-semibold whitespace-nowrap transition-colors disabled:opacity-50;
+    }
+    .btn-primary {
+        @apply bg-primary text-on-primary hover:bg-primary-container;
+    }
+    .btn-secondary {
+        @apply bg-surface-container-lowest text-on-surface border-outline-variant hover:bg-surface-container-low;
+    }
+    .btn-danger {
+        @apply bg-error text-on-error hover:opacity-90;
+    }
+    .btn-text {
+        @apply px-2 text-primary hover:bg-surface-container-low;
+    }
+    .icon-button {
+        @apply w-9 h-9 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container;
+    }
 }
