@@ -39,6 +39,12 @@ enum RequestStatus: string
         return in_array($next, $this->nextStatuses(), true);
     }
 
+    /** Whether people can still write in the conversation and correct details. */
+    public function isOpen(): bool
+    {
+        return ! in_array($this, [self::Closed, self::Rejected, self::Cancelled], true);
+    }
+
     public function label(): string
     {
         return ucwords(str_replace('_', ' ', $this->value));

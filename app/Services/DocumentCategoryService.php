@@ -25,6 +25,12 @@ class DocumentCategoryService
         return $this->categories->allWithUsage();
     }
 
+    /** Choices for a form or filter. */
+    public function options(bool $activeOnly): Collection
+    {
+        return $this->categories->all($activeOnly)->map(fn (DocumentCategory $category) => $category->only(['id', 'name', 'description']));
+    }
+
     public function create(DocumentCategoryData $data, User $actor): DocumentCategory
     {
         return DB::transaction(function () use ($data, $actor) {

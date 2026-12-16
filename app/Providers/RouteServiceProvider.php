@@ -59,5 +59,9 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Per person: generous for real work, too slow for scripted copying or flooding.
+        RateLimiter::for('request-changes', fn (Request $request) => Limit::perMinute(30)->by('changes:' . $request->user()?->id));
+        RateLimiter::for('medical-files', fn (Request $request) => Limit::perMinute(60)->by('files:' . $request->user()?->id));
     }
 }

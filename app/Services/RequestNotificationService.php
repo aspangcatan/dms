@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\Permission;
+use App\Enums\RequestAction;
+use App\Enums\Role;
+use App\Models\DocumentRequest;
+use App\Models\User;
+use App\Notifications\RequestNotification;
+use App\Repositories\Contracts\RequestActivityRepository;
+use App\Repositories\Contracts\UserRepository;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * Decides who hears about what. Called after the change is committed, and a
+ * failure here is logged without undoing or hiding the change.
+ * Texts never contain patient details, reasons or message text.
+ */
+class RequestNotificationService
+{
+    public function __construct(
+        private readonly UserRepository $users,
+        private readonly RequestActivityRepository $activities,
+        private readonly PermissionService $permissions,
+    ) {
+    }
+
+    public function submitted(DocumentRequest $request): void
+    {
+        $this->send(fn () => $this->processingStaff(), $request, 'New document request', 'A doctor submitted a new request.');
+    }
+
+    public function statusChanged(DocumentRequest $request, RequestAction $action): void
+    {
+        $text = match ($action) {
+            RequestAction::Receive => ['Request received', 'Medical Records received your request.'],
+            RequestAction::RequestClarification => ['Clarification needed', 'Medical Records asked for more information about your request.'],
+            RequestAction::Approve => ['Request approved', 'Your request was approved.'],
+            RequestAction::Reject => ['Request rejected', 'Your request was rejected. Open it to see the reason.'],
+            default => null,
+        };
+
+        if ($text !== null) {
+            $this->send(fn () => collect([$request->requester])->filter(), $request, ...$text);
+        } elseif ($action === RequestAction::Cancel) {
+            $this->send(fn () => $this->processingStaff(), $request, 'Request cancelled', 'The doctor cancelled this request.');
+        }
+    }
+
+    public function messagePosted(DocumentRequest $request, User $sender): void
+    {
+        $fromDoctor = $request->requested_by === $sender->id;
+
+        $this->send(
+            fn () => $fromDoctor ? $this->staffHandling($request) : collect([$request->requester])->filter(),
+            $request,
+            'New message',
+            $fromDoctor ? 'The requesting doctor sent a message.' : 'Medical Records sent you a message.',
+        );
+    }
+
+    /** Staff who already worked on the request, or everyone when nobody has yet. */
+    private function staffHandling(DocumentRequest $request): Collection
+    {
+        $staff = $this->processingStaff();
+        $handling = $staff->whereIn('id', $this->activities->participantIds($request));
+
+        return $handling->isNotEmpty() ? $handling : $staff;
+    }
+
+    private function processingStaff(): Collection
+    {
+        return $this->users->withRole(Role::MedicalRecords)
+            ->filter(fn (User $user) => $this->permissions->has($user, Permission::RequestsProcess));
+    }
+
+    private function send(callable $recipients, DocumentRequest $request, string $title, string $message): void
+    {
+        rescue(fn () => Notification::send($recipients(), new RequestNotification($request->reference_number, $title, $message)));
+    }
+}

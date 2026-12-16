@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Enums\Permission;
+use App\Models\DocumentRequest;
 use App\Models\RequestDocument;
 use App\Models\User;
+use App\Policies\DocumentRequestPolicy;
 use App\Policies\RequestDocumentPolicy;
 use App\Services\PermissionService;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 class AuthServiceProvider extends ServiceProvider
 {
     protected $policies = [
+        DocumentRequest::class => DocumentRequestPolicy::class,
         RequestDocument::class => RequestDocumentPolicy::class,
     ];
 

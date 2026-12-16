@@ -30,6 +30,25 @@ class DocumentRequest extends Model
         'cancelled_at' => 'datetime',
     ];
 
+    /** URLs use the reference number; DocumentRequestPolicy hides the ones a user may not see. */
+    public function getRouteKeyName(): string
+    {
+        return 'reference_number';
+    }
+
+    /** "Dela Cruz, Juan S. Jr." */
+    public function getPatientNameAttribute(): string
+    {
+        $middle = trim((string) $this->patient_middle_name);
+
+        return collect([
+            "{$this->patient_last_name},",
+            $this->patient_first_name,
+            $middle !== '' ? mb_strtoupper(mb_substr($middle, 0, 1)) . '.' : null,
+            $this->patient_suffix,
+        ])->filter()->implode(' ');
+    }
+
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');

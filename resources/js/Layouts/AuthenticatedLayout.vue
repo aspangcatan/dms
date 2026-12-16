@@ -32,6 +32,14 @@ onBeforeUnmount(() => document.removeEventListener('click', handleOutsideClick))
 const allNavGroups = [
     { label: null, items: [{ label: 'Dashboard', icon: 'gauge-high', href: '/' }] },
     {
+        label: 'Requests',
+        items: [
+            { label: 'My Requests', icon: 'folder-open', href: '/requests', permission: 'requests.view_own' },
+            { label: 'New Request', icon: 'file-circle-plus', href: '/requests/create', permission: 'requests.create' },
+            { label: 'All Requests', icon: 'folder-open', href: '/requests', permission: 'requests.view_all' },
+        ],
+    },
+    {
         label: 'Administration',
         items: [
             { label: 'Document Categories', icon: 'tags', href: '/admin/document-categories', permission: 'document_categories.manage' },

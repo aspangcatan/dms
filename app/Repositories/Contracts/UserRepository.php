@@ -13,6 +13,12 @@ interface UserRepository
     /** @return Collection<int, User> */
     public function findMany(array $ids): Collection;
 
+    /** @return Collection<int, User> active people with this role */
+    public function withRole(Role $role): Collection;
+
+    /** @return list<int> people with a DMS role whose name or username matches */
+    public function idsMatching(string $search): array;
+
     /** People with a DMS role, active or not, by last name. */
     public function paginateDmsUsers(?string $search, ?Role $role, int $perPage = 20): LengthAwarePaginator;
 }

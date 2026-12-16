@@ -12,6 +12,12 @@ enum AuditAction: string
     case CategoryUpdated = 'category.updated';
     case CategoryDeleted = 'category.deleted';
     case PermissionsUpdated = 'permissions.updated';
+    case RequestCreated = 'request.created';
+    case RequestStatusChanged = 'request.status_changed';
+    case RequestPatientCorrected = 'request.patient_corrected';
+    case AttachmentUploaded = 'attachment.uploaded';
+    case AttachmentViewed = 'attachment.viewed';
+    case AccessRefused = 'access.refused';
     case AccessGranted = 'access.granted';
     case AccessExtended = 'access.extended';
     case AccessRevoked = 'access.revoked';

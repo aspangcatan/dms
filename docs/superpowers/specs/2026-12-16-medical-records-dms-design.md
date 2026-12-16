@@ -1,7 +1,7 @@
 # Medical Records Request & Document Access System: Design
 
 Date: 2026-12-16
-Status: Phase 1 complete, awaiting approval for Phase 2
+Status: Phase 2 complete, awaiting approval for Phase 3
 
 ## 1. Purpose and scope
 
@@ -219,7 +219,15 @@ Request status and document access are separate. Closing a request never ends ac
 | Submitted, Received, Under Verification, For Clarification | Cancelled | Requesting doctor |
 | Rejected, Completed, Closed | Under Verification | `requests.reopen` (reason required) |
 
+The browser names an action (`App\Enums\RequestAction`), never a status. Reopening clears the earlier decision from the request; the timeline keeps it.
+
 Any other transition is refused. `RequestWorkflowService` locks the request row, checks the transition, updates the status and writes the activity and audit entries in one transaction. Notifications go out after it commits.
+
+Publishing (Phase 3) must:
+
+- move the request from Processing to Document Published through `RequestWorkflowService`, in the same transaction
+- lock the request row before the document row, always in that order
+- never clear `published_at` when a document is unpublished or restricted, because patient corrections stay locked once anything was published
 
 More documents can be published while a request is in Document Published. Uploads are allowed only in Processing and Document Published. Replacing a file is also allowed after completion.
 
@@ -228,6 +236,8 @@ More documents can be published while a request is in Document Published. Upload
 Each request has one thread, open to the requesting doctor and to Medical Records staff with `requests.view_all` and `requests.process`. Doctors who only hold a share cannot see the request or its thread.
 
 Messages and system activities share a table but have different types. No one can edit or delete either. The thread closes to new messages when the request is Closed, Rejected or Cancelled.
+
+The page does not refresh the thread by itself, because polling would keep an unattended session signed in. Up to three files can be attached at a time.
 
 Attachments follow the same access rules as the thread and the same file-serving rules as documents.
 
@@ -263,7 +273,7 @@ Attachments follow the same access rules as the thread and the same file-serving
 Turning off system-wide sharing blocks new shares. Existing shares continue until they expire or are revoked.
 
 ### Notifications
-Notifications appear in the app and cover the events in the original prompt. They contain the reference number but no patient details, so they can later be sent by email.
+Notifications appear in the app and cover the events in the original prompt. They contain the reference number but no patient details, so they can later be sent by email. Request events are stored since Phase 2; the notification list arrives in Phase 6.
 
 ### Scheduled jobs
 One command marks expired grants and shares and records each expiry once. Another sends reminders. Access security does not depend on either.

@@ -13,6 +13,11 @@ class EloquentDocumentCategoryRepository implements DocumentCategoryRepository
         return DocumentCategory::withCount(['requests', 'documents'])->orderBy('name')->get();
     }
 
+    public function all(bool $activeOnly): Collection
+    {
+        return DocumentCategory::when($activeOnly, fn ($query) => $query->where('is_active', true))->orderBy('name')->get();
+    }
+
     public function create(array $attributes): DocumentCategory
     {
         return DocumentCategory::create($attributes);
