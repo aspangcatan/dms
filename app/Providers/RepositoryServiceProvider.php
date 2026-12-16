@@ -16,6 +16,7 @@ class RepositoryServiceProvider extends ServiceProvider
         Contracts\NotificationRepository::class => Eloquent\EloquentNotificationRepository::class,
         Contracts\RequestActivityRepository::class => Eloquent\EloquentRequestActivityRepository::class,
         Contracts\RequestDocumentRepository::class => Eloquent\EloquentRequestDocumentRepository::class,
+        Contracts\ReportRepository::class => Eloquent\EloquentReportRepository::class,
         Contracts\SystemSettingRepository::class => Eloquent\EloquentSystemSettingRepository::class,
         Contracts\UserRepository::class => Eloquent\EloquentUserRepository::class,
         Contracts\UserPermissionRepository::class => Eloquent\EloquentUserPermissionRepository::class,

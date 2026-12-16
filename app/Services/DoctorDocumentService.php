@@ -31,6 +31,7 @@ class DoctorDocumentService
                     'category' => $document->category->name,
                     'shared_by' => $access?->share?->owner?->name,
                     'expires_at' => $access?->expiresAt->toIso8601String(),
+                    'ends_soon' => (bool) $access?->expiresAt->lessThanOrEqualTo(DocumentAccessService::soon()),
                 ];
             })->all();
     }

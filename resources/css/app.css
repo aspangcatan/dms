@@ -42,6 +42,12 @@
     .field {
         @apply flex flex-col gap-1.5;
     }
+    .filter-bar {
+        @apply flex flex-wrap items-end gap-space-md;
+    }
+    .filter-bar :is(input, select, button) {
+        @apply h-10;
+    }
     .field > label {
         @apply text-body-md font-medium;
     }

@@ -2,12 +2,13 @@
 defineProps({
     queues: { type: Array, required: true }, // [{ value, label, count }]
     current: { type: String, default: null },
+    label: { type: String, default: 'Request stage' },
 });
 defineEmits(['select']);
 </script>
 
 <template>
-    <nav class="flex flex-wrap gap-space-sm" aria-label="Request stage">
+    <nav class="flex flex-wrap gap-space-sm" :aria-label="label">
         <button
             v-for="queue in queues"
             :key="queue.value"

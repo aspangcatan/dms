@@ -17,6 +17,7 @@ final class AccessSettingsData
         public readonly bool $sharingEnabled,
         public readonly bool $defaultCanDownload,
         public readonly bool $defaultCanShare,
+        public readonly int $expiryReminderDays,
     ) {
     }
 
@@ -34,6 +35,7 @@ final class AccessSettingsData
             (bool) $data['sharing_enabled'],
             (bool) $data['default_can_download'],
             (bool) $data['default_can_share'],
+            (int) $data['expiry_reminder_days'],
         );
     }
 
@@ -49,6 +51,7 @@ final class AccessSettingsData
             Setting::SharingEnabled->value => $this->sharingEnabled,
             Setting::DefaultCanDownload->value => $this->defaultCanDownload,
             Setting::DefaultCanShare->value => $this->defaultCanShare,
+            Setting::ExpiryReminderDays->value => $this->expiryReminderDays,
         ];
     }
 }

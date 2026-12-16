@@ -29,7 +29,7 @@ const statusText = ({ status, ended_at: at }) =>
                     icon="file"
                     :title="document.title"
                     :note="document.shared_by ? `Shared by ${document.shared_by}` : document.category"
-                    :action="`Open until ${formatDate(document.expires_at)}`"
+                    :action="`${document.ends_soon ? 'Ends soon:' : 'Open until'} ${formatDate(document.expires_at)}`"
                 />
             </div>
         </section>

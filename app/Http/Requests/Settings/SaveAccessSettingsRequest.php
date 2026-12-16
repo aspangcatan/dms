@@ -25,12 +25,13 @@ class SaveAccessSettingsRequest extends FormRequest
             'sharing_enabled' => ['required', 'boolean'],
             'default_can_download' => ['required', 'boolean'],
             'default_can_share' => ['required', 'boolean'],
+            'expiry_reminder_days' => ['required', 'integer', 'min:0', 'max:30'],
         ];
     }
 
     public function attributes(): array
     {
-        return ['max_access_days' => 'longest access', 'duration_choices' => 'quick choices'];
+        return ['max_access_days' => 'longest access', 'duration_choices' => 'quick choices', 'expiry_reminder_days' => 'reminder'];
     }
 
     public function messages(): array

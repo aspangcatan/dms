@@ -16,6 +16,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('access:expire')->everyMinute()->withoutOverlapping(10);
+        $schedule->command('access:remind')->everyTenMinutes()->withoutOverlapping(10);
     }
 
     /**

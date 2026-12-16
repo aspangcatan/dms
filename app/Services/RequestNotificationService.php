@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
 use App\Enums\Permission;
 use App\Enums\RequestAction;
 use App\Enums\Role;
+use App\Models\DocumentAccessGrant;
 use App\Models\DocumentRequest;
 use App\Models\DocumentShare;
 use App\Models\User;
@@ -65,6 +67,20 @@ class RequestNotificationService
             'New message',
             $fromDoctor ? 'The requesting doctor sent a message.' : 'Medical Records sent you a message.',
         );
+    }
+
+    public function accessEnding(DocumentAccessGrant $grant): void
+    {
+        $this->send(fn () => collect([$grant->user])->filter(), $grant->document->request, 'Access ends soon', "Your access to a document ends on {$grant->expires_at->format('M j, Y g:i A')}.");
+    }
+
+    /** Tells administrators that someone keeps trying to open what they may not. */
+    public function repeatedRefusals(User $person, int $count): void
+    {
+        rescue(fn () => Notification::send(
+            $this->users->withRole(Role::Admin)->filter(fn (User $admin) => $this->permissions->has($admin, Permission::AuditView)),
+            new RequestNotification(null, 'Repeated refused access', "{$person->name} was refused access {$count} times in the last hour.", '/admin/audit-logs?' . http_build_query(['action' => AuditAction::AccessRefused->value, 'person' => $person->username])),
+        ));
     }
 
     public function documentShared(DocumentShare $share): void

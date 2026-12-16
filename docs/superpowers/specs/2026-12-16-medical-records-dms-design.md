@@ -1,7 +1,7 @@
 # Medical Records Request & Document Access System: Design
 
 Date: 2026-12-16
-Status: Phase 5 complete, awaiting approval for Phase 6
+Status: Phase 6 complete, awaiting approval for Phase 7
 
 ## 1. Purpose and scope
 
@@ -267,16 +267,25 @@ Attachments follow the same access rules as the thread and the same file-serving
 | Sharing allowed across the system | Yes |
 | Download allowed by default | No |
 | Sharing allowed by default | Yes |
-| Expiry reminder | 1 day before |
+| Expiry reminder | 1 day before (0 to 30, 0 turns it off) |
 | Maximum upload size | 20 MB |
 
 Turning off system-wide sharing blocks new shares. Existing shares continue until they expire or are revoked.
 
 ### Notifications
-Notifications appear in the app and cover the events in the original prompt. They contain the reference number but no patient details, so they can later be sent by email. Request events are stored since Phase 2; the notification list arrives in Phase 6.
+Notifications appear in the app and cover the events in the original prompt. They contain the reference number but no patient details, so they can later be sent by email. The bell shows the latest ones and the Notifications page lists them all.
+
+The doctor who requested a document is reminded once before access ends. Extending the access allows one new reminder. No reminder is sent when access was given for no longer than the reminder period, or when the document is taken down. Doctors who received a share are not reminded.
+
+Administrators are notified when one person reaches 10 refused attempts within an hour.
+
+### Monitoring and reports
+- **Document Access** (Medical Records and administrators): access that is open, ending within 3 days or ended, with a search.
+- **Reports** (`reports.view`): requests and access in a period, by category, department and doctor, with the typical (median) time from request to first access, unfinished requests and user activity. Reports never name documents or patients.
+- **Audit Log** (`audit.view`): every entry, filtered by person, request, action and date. It is read only.
 
 ### Scheduled jobs
-One command marks expired grants and shares and records each expiry once. Another sends reminders. Access security does not depend on either.
+One command marks expired grants and shares and records each expiry once. Another sends reminders, every ten minutes. Access security does not depend on either.
 
 ### Audit
 Every event in the original prompt is audited, including refused access. Entries record the user, action, related record, the grant or share used, IP address and user agent. They never contain patient names, file contents or message text.
@@ -331,7 +340,7 @@ Work stops for approval after each phase.
 
 - Add `user_priv` rows with syscode `dms` for each user.
 - Run DMS on PHP 8.4. Laravel 13 is installed with packages that need it, so PHP 8.2 cannot serve the system.
-- Raise `upload_max_filesize` and `post_max_size` in PHP above the upload limit.
+- Set `upload_max_filesize` to at least 25M and `post_max_size` to at least 64M in PHP. Documents are limited to 20 MB, and a message can carry three files of 20 MB each.
 - Run Laravel's scheduler every minute through Windows Task Scheduler: program `<PHP 8.4 folder>\php.exe`, arguments `artisan schedule:run`, start in the DMS folder. Keep `CACHE_DRIVER=file`, which stops two runs from overlapping.
 - Keep antivirus software running on the computers used to scan and upload.
 - Provide the list of document categories and the default days for each.

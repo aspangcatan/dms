@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\MonitoredAccessResource;
 use App\Http\Resources\RequestListResource;
 use App\Services\DashboardService;
 use App\Services\DocumentRequestService;
@@ -15,10 +16,13 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $waiting = $dashboard->waitingFor($user);
+        $ending = $dashboard->endingAccess($user);
 
         return Inertia::render('Dashboard/Index', [
             'queues' => $requests->queues($user),
             'waiting' => $waiting === null ? null : RequestListResource::collection($waiting),
+            'ending' => $ending === null ? null : MonitoredAccessResource::collection($ending),
+            'figures' => $dashboard->figures($user),
             'documents' => $dashboard->readyDocuments($user),
             'recent' => RequestListResource::collection($dashboard->recent($user)),
         ]);

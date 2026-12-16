@@ -15,6 +15,11 @@ class AuditService
     {
     }
 
+    public function refusalsInLastHour(User $user): int
+    {
+        return $this->logs->countSince($user, AuditAction::AccessRefused, now()->subHour());
+    }
+
     /** $actor null means the system itself, or a visitor who is not signed in. */
     public function record(AuditAction $action, ?User $actor, ?Model $entity = null, array $metadata = []): void
     {

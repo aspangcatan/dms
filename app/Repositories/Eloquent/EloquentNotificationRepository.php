@@ -4,6 +4,7 @@ namespace App\Repositories\Eloquent;
 
 use App\Models\User;
 use App\Repositories\Contracts\NotificationRepository;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 class EloquentNotificationRepository implements NotificationRepository
@@ -11,6 +12,11 @@ class EloquentNotificationRepository implements NotificationRepository
     public function latest(User $user, int $limit): Collection
     {
         return $user->notifications()->limit($limit)->get();
+    }
+
+    public function paginate(User $user, int $perPage = 20): LengthAwarePaginator
+    {
+        return $user->notifications()->paginate($perPage);
     }
 
     public function unreadCount(User $user): int

@@ -1,11 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\AccessSettingsController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DocumentCategoryController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\Documents\AccessMonitorController;
 use App\Http\Controllers\Documents\DocumentAccessController;
 use App\Http\Controllers\Documents\DocumentShareController;
 use App\Http\Controllers\Documents\DocumentViewController;
@@ -26,6 +29,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'dms.access', 'audit.refusals'])->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
 
     Route::prefix('requests')->name('requests.')->group(function () {
@@ -55,6 +59,7 @@ Route::middleware(['auth', 'dms.access', 'audit.refusals'])->group(function () {
     });
 
     Route::get('documents', MyDocumentsController::class)->name('documents.index');
+    Route::get('access', AccessMonitorController::class)->name('access.index');
     Route::get('shared-with-me', SharedWithMeController::class)->name('shared-with-me');
     Route::get('documents/{document}/share-recipients', [DocumentShareController::class, 'recipients'])->middleware('throttle:doctor-search')->name('documents.share-recipients');
     Route::post('documents/{document}/shares', [DocumentShareController::class, 'store'])->middleware('throttle:request-changes')->name('documents.shares.store');
@@ -73,6 +78,9 @@ Route::middleware(['auth', 'dms.access', 'audit.refusals'])->group(function () {
 
         Route::get('access-settings', [AccessSettingsController::class, 'edit'])->name('access-settings.edit');
         Route::put('access-settings', [AccessSettingsController::class, 'update'])->name('access-settings.update');
+
+        Route::get('reports', ReportController::class)->name('reports');
+        Route::get('audit-logs', AuditLogController::class)->name('audit-logs');
 
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::put('users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions');

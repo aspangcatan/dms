@@ -28,7 +28,7 @@ class AccessSettingsTest extends TestCase
     {
         return $changes + [
             'duration_choices' => [1, 3, 5, 7, 15, 30], 'max_access_days' => 30, 'allow_custom_duration' => true, 'allow_extension' => true,
-            'count_calendar_days' => true, 'sharing_enabled' => true, 'default_can_download' => false, 'default_can_share' => true,
+            'count_calendar_days' => true, 'sharing_enabled' => true, 'default_can_download' => false, 'default_can_share' => true, 'expiry_reminder_days' => 1,
         ];
     }
 
@@ -69,6 +69,7 @@ class AccessSettingsTest extends TestCase
             'duration_choices.0' => ['duration_choices' => ['abc']],
             'duration_choices.1' => ['duration_choices' => [3, 31]],
             'allow_extension' => ['allow_extension' => null],
+            'expiry_reminder_days' => ['expiry_reminder_days' => 31],
         ] as $field => $change) {
             $this->put(self::URL, $this->payload($change))->assertSessionHasErrors($field);
         }

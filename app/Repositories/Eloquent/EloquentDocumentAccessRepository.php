@@ -3,18 +3,23 @@
 namespace App\Repositories\Eloquent;
 
 use App\Enums\AccessStatus;
+use App\Enums\AccessView;
 use App\Models\DocumentAccessExtension;
 use App\Models\DocumentAccessGrant;
 use App\Models\DocumentShare;
 use App\Models\RequestDocument;
 use App\Models\User;
 use App\Repositories\Contracts\DocumentAccessRepository;
+use App\Repositories\Eloquent\Concerns\MatchesWords;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class EloquentDocumentAccessRepository implements DocumentAccessRepository
 {
+    use MatchesWords;
+
     public function currentGrant(RequestDocument $document, User $user): ?DocumentAccessGrant
     {
         return DocumentAccessGrant::current()
@@ -49,6 +54,53 @@ class EloquentDocumentAccessRepository implements DocumentAccessRepository
             ->with('grant')
             ->orderByDesc('expires_at')
             ->first();
+    }
+
+    public function paginateGrants(AccessView $view, CarbonInterface $soon, ?string $search, array $matchingDoctorIds, int $perPage = 20): LengthAwarePaginator
+    {
+        return $this->forStaff($this->inView($view, $soon))
+            ->when($search, fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                ->whereIn('user_id', $matchingDoctorIds)
+                ->orWhereHas('document', fn (Builder $document) => $this->matchEveryWord($document, $search, ['title']))
+                ->orWhereHas('document.request', fn (Builder $request) => $this->matchEveryWord($request, $search, ['reference_number', 'title']))))
+            ->when($view === AccessView::Ended, fn (Builder $query) => $query->latest('expires_at'), fn (Builder $query) => $query->oldest('expires_at'))
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
+    }
+
+    public function countGrants(AccessView $view, CarbonInterface $soon): int
+    {
+        return $this->inView($view, $soon)->count();
+    }
+
+    public function grantsEndingBy(CarbonInterface $moment, int $limit): Collection
+    {
+        return $this->forStaff($this->inView(AccessView::Ending, $moment))->oldest('expires_at')->orderBy('id')->limit($limit)->get();
+    }
+
+    private function inView(AccessView $view, CarbonInterface $soon): Builder
+    {
+        return match ($view) {
+            AccessView::Open => DocumentAccessGrant::current(),
+            AccessView::Ending => DocumentAccessGrant::current()->where('expires_at', '<=', $soon),
+            AccessView::Ended => DocumentAccessGrant::whereNot(fn (Builder $running) => $running->current()),
+        };
+    }
+
+    private function forStaff(Builder $grants): Builder
+    {
+        return $grants->with(['document.category', 'document.request', 'user'])->withCount(['shares' => fn (Builder $shares) => $shares->current()]);
+    }
+
+    public function unremindedGrantIds(CarbonInterface $endsBy): Collection
+    {
+        return DocumentAccessGrant::current()
+            ->whereNull('expiry_reminded_at')
+            ->where('expires_at', '<=', $endsBy)
+            ->whereHas('document', fn (Builder $document) => $document->available())
+            ->orderBy('id')
+            ->pluck('id');
     }
 
     public function activeSharesOf(DocumentAccessGrant $grant): Collection

@@ -36,4 +36,42 @@ enum AuditAction: string
     case ShareRevoked = 'share.revoked';
     case ShareExpired = 'share.expired';
     case ShareIssueReported = 'share.issue_reported';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::LoggedIn => 'Signed in',
+            self::LoggedOut => 'Signed out',
+            self::LoginFailed => 'Failed sign-in',
+            self::LoginRefused => 'Sign-in refused',
+            self::CategoryCreated => 'Category added',
+            self::CategoryUpdated => 'Category changed',
+            self::CategoryDeleted => 'Category deleted',
+            self::PermissionsUpdated => 'Permissions changed',
+            self::SettingsUpdated => 'Settings changed',
+            self::RequestCreated => 'Request submitted',
+            self::RequestStatusChanged => 'Request status changed',
+            self::AttachmentUploaded => 'Message file added',
+            self::AttachmentViewed => 'Message file opened',
+            self::DocumentUploaded => 'Document uploaded',
+            self::DocumentReplaced => 'Document file replaced',
+            self::DocumentDetailsUpdated => 'Document details changed',
+            self::DocumentPublished => 'Document published',
+            self::DocumentUnpublished => 'Document unpublished',
+            self::DocumentRestricted => 'Document blocked',
+            self::DocumentUnrestricted => 'Document block lifted',
+            self::DocumentPreviewed => 'Document checked by staff',
+            self::DocumentViewed => 'Document opened',
+            self::DocumentDownloaded => 'Document downloaded',
+            self::AccessRefused => 'Access refused',
+            self::AccessGranted => 'Access given',
+            self::AccessExtended => 'Access extended',
+            self::AccessRevoked => 'Access revoked',
+            self::AccessExpired => 'Access ended',
+            self::DocumentShared => 'Document shared',
+            self::ShareRevoked => 'Sharing stopped',
+            self::ShareExpired => 'Shared access ended',
+            self::ShareIssueReported => 'Problem reported',
+        };
+    }
 }

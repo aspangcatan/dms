@@ -2,11 +2,13 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Enums\AccessView;
 use App\Models\DocumentAccessExtension;
 use App\Models\DocumentAccessGrant;
 use App\Models\DocumentShare;
 use App\Models\RequestDocument;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -44,6 +46,21 @@ interface DocumentAccessRepository
     public function lockCurrentGrant(int $grantId): ?DocumentAccessGrant;
 
     public function lockCurrentShare(int $shareId): ?DocumentShare;
+
+    /**
+     * Everyone's access, for staff. $soon is the moment before which an end counts as soon.
+     *
+     * @param list<int> $matchingDoctorIds doctors whose name matches the search
+     */
+    public function paginateGrants(AccessView $view, CarbonInterface $soon, ?string $search, array $matchingDoctorIds, int $perPage = 20): LengthAwarePaginator;
+
+    public function countGrants(AccessView $view, CarbonInterface $soon): int;
+
+    /** @return Collection<int, DocumentAccessGrant> running access that ends by this moment, first to end first */
+    public function grantsEndingBy(CarbonInterface $moment, int $limit): Collection;
+
+    /** @return Collection<int, int> ids of usable grants that end by this moment and were not announced */
+    public function unremindedGrantIds(CarbonInterface $endsBy): Collection;
 
     /** @return Collection<int, DocumentShare> usable shares made from this grant, newest first */
     public function activeSharesOf(DocumentAccessGrant $grant): Collection;

@@ -43,6 +43,13 @@ const switches = [
                 <span v-if="choicesError" class="field-error" role="alert">{{ choicesError }}</span>
             </div>
 
+            <div class="field">
+                <label for="expiry_reminder_days">Remind doctors before access ends, in days</label>
+                <input id="expiry_reminder_days" v-model.number="form.expiry_reminder_days" type="number" min="0" max="30" required class="w-32" />
+                <span class="text-body-sm text-outline">0 turns reminders off.</span>
+                <span v-if="form.errors.expiry_reminder_days" class="field-error" role="alert">{{ form.errors.expiry_reminder_days }}</span>
+            </div>
+
             <label v-for="[key, label, note] in switches" :key="key" class="flex items-start gap-space-sm">
                 <input v-model="form[key]" type="checkbox" class="mt-1" />
                 <span>

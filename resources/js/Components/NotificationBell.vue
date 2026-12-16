@@ -44,7 +44,7 @@ onBeforeUnmount(() => {
                 v-for="item in inbox.items"
                 :key="item.id"
                 :href="item.url"
-                class="block px-space-md py-3 border-b border-outline-variant last:border-0 hover:bg-surface-container-low"
+                class="block px-space-md py-3 border-b border-outline-variant hover:bg-surface-container-low"
                 :class="{ 'bg-primary-fixed/50': fresh.includes(item.id) }"
                 @click="open = false"
             >
@@ -52,6 +52,7 @@ onBeforeUnmount(() => {
                 <span class="block text-body-md text-on-surface-variant">{{ item.message }}</span>
                 <span class="block text-body-sm text-outline">{{ item.reference_number ? `${item.reference_number}, ` : '' }}{{ formatDateTime(item.created_at) }}</span>
             </Link>
+            <Link v-if="inbox.items.length" href="/notifications" class="block px-space-md py-3 text-center text-primary font-semibold" @click="open = false">See all</Link>
         </div>
     </div>
 </template>

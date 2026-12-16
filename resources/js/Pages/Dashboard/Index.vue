@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AccessTable from '@/Components/AccessTable.vue';
+import ReportFigures from '@/Components/ReportFigures.vue';
 import RequestTable from '@/Components/RequestTable.vue';
 import StageTabs from '@/Components/StageTabs.vue';
 import Tile from '@/Components/Tile.vue';
@@ -12,6 +14,8 @@ defineProps({
     queues: { type: Array, required: true },
     waiting: { type: Array, default: null }, // null = this person never has a turn
     documents: { type: Array, default: null }, // null = not a doctor
+    ending: { type: Array, default: null }, // null = cannot extend access
+    figures: { type: Object, default: null }, // null = does not see reports
     recent: { type: Array, required: true },
 });
 
@@ -53,9 +57,25 @@ const openStage = (queue) => router.get('/requests', { queue });
                     icon="file"
                     :title="document.title"
                     :note="document.shared_by ? `Shared by ${document.shared_by}` : document.category"
-                    :action="`Open until ${formatDate(document.expires_at)}`"
+                    :action="`${document.ends_soon ? 'Ends soon:' : 'Open until'} ${formatDate(document.expires_at)}`"
                 />
             </div>
+        </section>
+
+        <section v-if="ending?.length" class="flex flex-col gap-space-md">
+            <div class="flex items-center justify-between gap-space-md">
+                <h2 class="text-title-md">Access ending soon</h2>
+                <Link href="/access?show=ending" class="text-primary font-semibold">See all</Link>
+            </div>
+            <AccessTable :access="ending" empty="" />
+        </section>
+
+        <section v-if="figures" class="flex flex-col gap-space-md">
+            <div class="flex items-center justify-between gap-space-md">
+                <h2 class="text-title-md">Last 30 days</h2>
+                <Link href="/admin/reports" class="text-primary font-semibold">See reports</Link>
+            </div>
+            <ReportFigures :figures="figures" />
         </section>
 
         <section class="flex flex-col gap-space-md">

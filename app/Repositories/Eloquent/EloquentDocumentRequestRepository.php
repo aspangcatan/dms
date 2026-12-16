@@ -6,12 +6,15 @@ use App\DataTransferObjects\Requests\RequestFilters;
 use App\Enums\ActivityType;
 use App\Models\DocumentRequest;
 use App\Repositories\Contracts\DocumentRequestRepository;
+use App\Repositories\Eloquent\Concerns\MatchesWords;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class EloquentDocumentRequestRepository implements DocumentRequestRepository
 {
+    use MatchesWords;
+
     public function create(array $attributes): DocumentRequest
     {
         $request = (new DocumentRequest())->forceFill($attributes);
@@ -47,26 +50,12 @@ class EloquentDocumentRequestRepository implements DocumentRequestRepository
             ->when($filters->to, fn (Builder $query, string $date) => $query->where('created_at', '<=', "{$date} 23:59:59"))
             ->when($filters->search, fn (Builder $query, string $search) => $query->where(
                 fn (Builder $match) => $match
-                    ->where(fn (Builder $words) => $this->matchEveryWord($words, $search))
+                    ->where(fn (Builder $words) => $this->matchEveryWord($words, $search, ['reference_number', 'title']))
                     ->orWhereIn('requested_by', $matchingDoctorIds)
             ))
             ->orderBy('id', $direction)
             ->paginate($perPage)
             ->withQueryString();
-    }
-
-    private function matchEveryWord(Builder $query, string $search): void
-    {
-        foreach (preg_split('/\s+/', trim($search)) as $word) {
-            // "!" escapes the wildcards the same way on MySQL and SQLite.
-            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word) . '%';
-
-            $query->where(function (Builder $columns) use ($like) {
-                foreach (['reference_number', 'title'] as $column) {
-                    $columns->orWhereRaw("{$column} like ? escape '!'", [$like]);
-                }
-            });
-        }
     }
 
     public function oldestIn(array $statuses, ?int $requesterId, int $limit): Collection

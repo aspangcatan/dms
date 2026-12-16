@@ -45,11 +45,14 @@ const navGroups = computed(() =>
             { label: 'Documents', icon: 'file-lines', href: '/documents', permission: 'documents.access' },
             { label: 'Shared with Me', icon: 'share-from-square', href: '/shared-with-me', permission: 'documents.access' },
             { label: 'Requests', icon: 'folder-open', href: '/requests', permission: 'requests.view_all' },
+            { label: 'Document Access', icon: 'calendar', href: '/access', permission: 'requests.view_all' },
         ],
         [
             { label: 'Document Categories', icon: 'bookmark', href: '/admin/document-categories', permission: 'document_categories.manage' },
             { label: 'Access Settings', icon: 'clock', href: '/admin/access-settings', permission: 'settings.manage' },
             { label: 'Users', icon: 'user', href: '/admin/users', permission: 'permissions.manage' },
+            { label: 'Reports', icon: 'chart-bar', href: '/admin/reports', permission: 'reports.view' },
+            { label: 'Audit Log', icon: 'clipboard', href: '/admin/audit-logs', permission: 'audit.view' },
         ],
     ]
         .map((items) => items.filter((item) => !item.permission || permissions.value.includes(item.permission)))

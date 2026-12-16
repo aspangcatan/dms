@@ -49,6 +49,7 @@ class SettingsService
             $this->get(Setting::SharingEnabled),
             $this->get(Setting::DefaultCanDownload),
             $this->get(Setting::DefaultCanShare),
+            $this->get(Setting::ExpiryReminderDays),
         );
     }
 

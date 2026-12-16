@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\DataTransferObjects\Reports\ReportFilters;
 use App\Enums\Permission;
 use App\Enums\RequestStatus;
+use App\Models\DocumentAccessGrant;
 use App\Models\DocumentRequest;
 use App\Models\User;
 use App\Repositories\Contracts\DocumentRequestRepository;
@@ -24,6 +26,8 @@ class DashboardService
         private readonly DocumentRequestRepository $requests,
         private readonly DocumentRequestService $requestService,
         private readonly DoctorDocumentService $documents,
+        private readonly AccessMonitorService $monitor,
+        private readonly ReportService $reports,
         private readonly PermissionService $permissions,
     ) {
     }
@@ -42,6 +46,18 @@ class DashboardService
     public function recent(User $user): Collection
     {
         return $this->requests->latest($this->requestService->listedRequesterId($user), self::SHOWN);
+    }
+
+    /** @return Collection<int, DocumentAccessGrant>|null access that ends soon, for staff who can extend it */
+    public function endingAccess(User $user): ?Collection
+    {
+        return $this->permissions->has($user, Permission::AccessExtend) ? $this->monitor->endingSoon(self::SHOWN) : null;
+    }
+
+    /** @return array|null the last 30 days in numbers, for people who see reports */
+    public function figures(User $user): ?array
+    {
+        return $this->permissions->has($user, Permission::ReportsView) ? $this->reports->figures(ReportFilters::fromArray([])) : null;
     }
 
     /** @return list<array>|null documents a doctor can open now; null for everyone else */

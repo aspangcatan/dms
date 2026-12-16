@@ -38,6 +38,9 @@ use Throwable;
  */
 class DocumentAccessService
 {
+    /** Access that ends within this many days is pointed out on pages. Reminders have their own setting. */
+    private const SOON_DAYS = 3;
+
     public function __construct(
         private readonly DocumentAccessRepository $access,
         private readonly UserRepository $users,
@@ -159,6 +162,11 @@ class DocumentAccessService
         return $this->users->findMany($this->access->currentShareOwnerIds($user))
             ->filter(fn (User $owner) => $this->permissions->has($owner, Permission::DocumentsAccess))
             ->modelKeys();
+    }
+
+    public static function soon(): CarbonImmutable
+    {
+        return CarbonImmutable::now()->addDays(self::SOON_DAYS);
     }
 
     /** When access given now for this many days would end. */
@@ -336,6 +344,36 @@ class DocumentAccessService
 
             $this->endShare($share, $actor, $reason);
         });
+    }
+
+    /**
+     * Grants whose doctor should now hear that they end soon. Each one is marked,
+     * so it is returned once; extending the access clears the mark. Access that
+     * was given for no longer than the reminder period is left out, because the
+     * doctor was told moments ago.
+     *
+     * @return Collection<int, DocumentAccessGrant>
+     */
+    public function claimDueReminders(): Collection
+    {
+        $days = $this->settings->get(Setting::ExpiryReminderDays);
+
+        if ($days < 1) {
+            return collect();
+        }
+
+        return $this->access->unremindedGrantIds(now()->addDays($days))
+            ->map(fn (int $id) => DB::transaction(function () use ($id, $days) {
+                $grant = $this->access->lockCurrentGrant($id);
+                $isDue = $grant !== null
+                    && $grant->expiry_reminded_at === null
+                    && $grant->expires_at->lessThanOrEqualTo(now()->addDays($days))
+                    && $grant->granted_at->lessThan($grant->expires_at->copy()->subDays($days));
+
+                return $isDue ? $this->access->updateGrant($grant, ['expiry_reminded_at' => now()]) : null;
+            }))
+            ->filter()
+            ->values();
     }
 
     /**
